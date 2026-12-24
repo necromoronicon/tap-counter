@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Tap Counter</title>
+<style>
+  :root {
+    --bg: #000;
+    --white: #fff;
+    --red: #e63946;
+    --red-dim: #8a1a23;
+    --muted: #6b6b6b;
+    --row: #111;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--white);
+    font: 16px/1.35 -apple-system, "Segoe UI", Roboto, system-ui, sans-serif; }
+  body {
+    min-height: 100vh; min-height: 100dvh;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    /* Trash polka */
+    background-color: #000;
+    background-image:
+      radial-gradient(circle at 1px 1px, var(--red-dim) 1.4px, transparent 1.6px),
+      repeating-linear-gradient(45deg, rgba(230,57,70,0.05) 0 14px, transparent 14px 28px);
+    background-size: 28px 28px, auto;
+  }
+  .app { max-width: 720px; margin: 0 auto; padding: 20px 16px 64px; }
+  h1 { font-size: 14px; letter-spacing: 0.18em; text-transform: uppercase;
+       color: var(--muted); margin: 0 0 18px; font-weight: 600; }
+
+  .card {
+    background: rgba(0,0,0,0.55);
+    border: 1px solid #1a1a1a;
+    border-radius: 16px;
+    padding: 18px;
+    backdrop-filter: blur(2px);
+  }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 18px; }
+  .stat { padding: 16px; border-radius: 14px; background: var(--row); text-align: center;
+          border: 1px solid #1c1c1c; }
+  .stat .num { font-size: 56px; font-weight: 800; color: var(--white); line-height: 1; }
+  .stat .lbl { font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase;
+               color: var(--muted); margin-top: 8px; }
+  .stat.accent .num { color: var(--red); }
+
+  .controls { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+  button { font: inherit; color: var(--white); background: var(--row); border: 1px solid #222;
+           border-radius: 12px; padding: 14px 6px; cursor: pointer; transition: transform .06s ease, background .12s ease; }
+  button:active { transform: scale(0.97); }
+  button.primary { background: var(--red); border-color: var(--red); color: #000; font-weight: 700; font-size: 28px; }
+  button.primary:active { background: #ff4a5a; }
+  button.muted { color: var(--muted); }
+
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+  .toolbar button { padding: 8px 12px; font-size: 13px; }
+
+  .panel { margin-top: 18px; }
+  .panel h2 { font-size: 12px; letter-spacing: 0.2em; text-transform: uppercase;
+              color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+  .sub { color: var(--muted); font-size: 12px; margin-top: 6px; }
+
+  /* Hour-of-day bar chart */
+  .hours { display: grid; grid-template-columns: repeat(24, 1fr); align-items: end;
+           gap: 3px; height: 140px; padding: 8px 6px; background: var(--row); border-radius: 12px;
+           border: 1px solid #1c1c1c; position: relative; }
+  .hours .bar { background: var(--red); border-radius: 3px 3px 0 0; min-height: 2px;
+                transition: height .25s ease; }
+  .hours .bar.dim { background: var(--red-dim); }
+  .hours .axis { position: absolute; left: 0; right: 0; bottom: -22px; height: 18px;
+                 display: grid; grid-template-columns: repeat(24, 1fr); font-size: 10px;
+                 color: var(--muted); }
+  .hours .axis span { text-align: center; }
+  .hours .axis span:nth-child(n+1) { display: none; }
+  .hours .axis span.peak { display: block; font-weight: 700; color: var(--red); }
+
+  .daily { display: flex; gap: 6px; align-items: end; height: 110px;
+           padding: 8px 6px; background: var(--row); border-radius: 12px;
+           border: 1px solid #1c1c1c; }
+  .day { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .day .dbar { width: 100%; background: var(--red); border-radius: 3px 3px 0 0; min-height: 2px; }
+  .day .dnum { font-size: 11px; color: var(--white); }
+  .day .dlbl { font-size: 10px; color: var(--muted); letter-spacing: 0.05em; }
+  .day.today .dbar { box-shadow: 0 0 0 2px var(--white) inset; }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .kv { background: var(--row); padding: 12px; border-radius: 10px; border: 1px solid #1c1c1c; }
+  .kv .k { font-size: 11px; letter-spacing: 0.16em; color: var(--muted); text-transform: uppercase; }
+  .kv .v { font-size: 18px; color: var(--white); margin-top: 4px; font-variant-numeric: tabular-nums; }
+
+  details { background: var(--row); border: 1px solid #1c1c1c; border-radius: 10px; padding: 8px 12px; }
+  details summary { cursor: pointer; font-size: 12px; letter-spacing: 0.16em;
+                    color: var(--muted); text-transform: uppercase; }
+  details ul { margin: 8px 0 0; padding: 0; list-style: none; max-height: 240px; overflow: auto;
+               font-variant-numeric: tabular-nums; font-size: 13px; }
+  details li { padding: 4px 0; border-bottom: 1px solid #1a1a1a;
+               display: flex; justify-content: space-between; gap: 8px; }
+  details li:last-child { border-bottom: 0; }
+  details li .date { color: var(--muted); }
+
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 999px;
+          background: var(--red); color: #000; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; }
+  .rowhead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .empty { color: var(--muted); font-size: 13px; padding: 14px; text-align: center; }
+
+  @media (max-width: 420px) {
+    .stat .num { font-size: 44px; }
+    .hours { height: 110px; }
+    .daily { height: 90px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>Tap Counter</h1>
+
+  <div class="stats">
+    <div class="stat">
+      <div class="num" id="today">0</div>
+      <div class="lbl">Today</div>
+    </div>
+    <div class="stat accent">
+      <div class="num" id="total">0</div>
+      <div class="lbl">All time</div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="muted" id="minus" aria-label="Undo last tap">−</button>
+    <button class="primary" id="plus" aria-label="Tap once">＋</button>
+    <button class="muted" id="openStats" aria-label="Open stats">Stats ▸</button>
+  </div>
+
+  <div class="toolbar">
+    <button id="export">Export .txt</button>
+    <button id="reset" class="muted">Reset all</button>
+  </div>
+
+  <div class="panel" id="panelStats" hidden>
+    <div class="rowhead">
+      <h2>Taps per hour of day</h2>
+      <span class="pill" id="peakPill">peak —</span>
+    </div>
+    <div class="hours" id="hours"></div>
+    <div class="hours axis" id="hourAxis" aria-hidden="true"></div>
+
+    <h2 style="margin-top:24px;">Last 14 days</h2>
+    <div class="daily" id="daily"></div>
+
+    <h2 style="margin-top:24px;">Cadence</h2>
+    <div class="grid2">
+      <div class="kv"><div class="k">Avg time between taps</div><div class="v" id="avgGap">—</div></div>
+      <div class="kv"><div class="k">Longest gap</div><div class="v" id="longGap">—</div></div>
+    </div>
+
+    <h2 style="margin-top:24px;">First & last tap per day</h2>
+    <div id="firstLast"><div class="empty">No taps yet.</div></div>
+
+    <h2 style="margin-top:24px;">Raw timestamps</h2>
+    <details>
+      <summary>Show all (<span id="rawCount">0</span>)</summary>
+      <ul id="rawList"></ul>
+    </details>
+  </div>
+</div>
+
+<script>
+(() => {
+  const STORE_KEY = "tapcounter.taps.v1";
+  const $ = (id) => document.getElementById(id);
+  const load = () => {
+    try { return JSON.parse(localStorage.getItem(STORE_KEY) || "[]"); }
+    catch { return []; }
+  };
+  const save = (arr) => localStorage.setItem(STORE_KEY, JSON.stringify(arr));
+
+  let taps = load();
+  const fmtTime = (ms) => {
+    const d = new Date(ms);
+    return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  };
+  const fmtDate = (ms) => {
+    const d = new Date(ms);
+    return d.toLocaleDateString([], { month: "short", day: "numeric" });
+  };
+  const fmtDateTime = (ms) => {
+    const d = new Date(ms);
+    return d.toLocaleDateString([], { month: "short", day: "numeric" })
+      + " " + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  };
+  const dayKey = (ms) => {
+    const d = new Date(ms);
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  };
+  const isToday = (ms) => dayKey(ms) === dayKey(Date.now());
+
+  function pad(n) { return String(n).padStart(2, "0"); }
+
+  function render() {
+    taps.sort((a, b) => a - b);
+    const todayCount = taps.filter(isToday).length;
+    $("today").textContent = todayCount;
+    $("total").textContent = taps.length;
+  }
+
+  function renderStats() {
+    if ($("panelStats").hidden) return;
+    if (taps.length === 0) {
+      $("hours").innerHTML = "";
+      $("hourAxis").innerHTML = "";
+      $("daily").innerHTML = "";
+      $("avgGap").textContent = "—";
+      $("longGap").textContent = "—";
+      $("firstLast").innerHTML = '<div class="empty">No taps yet.</div>';
+      $("rawList").innerHTML = "";
+      $("rawCount").textContent = "0";
+      $("peakPill").textContent = "peak —";
+      return;
+    }
+
+    // Hours of day
+    const hours = new Array(24).fill(0);
+    for (const t of taps) hours[new Date(t).getHours()]++;
+    const maxH = Math.max(...hours, 1);
+    let peakHour = 0;
+    for (let i = 1; i < 24; i++) if (hours[i] > hours[peakHour]) peakHour = i;
+    $("hours").innerHTML = hours.map((c, i) => {
+      const h = Math.round((c / maxH) * 110);
+      return `<div class="bar ${i === peakHour && c > 0 ? "" : (c === 0 ? "dim" : "")}"
+                   style="height:${Math.max(2, h)}px" title="${pad(i)}:00 — ${c} taps"></div>`;
+    }).join("");
+    $("hourAxis").innerHTML = Array.from({ length: 24 }, (_, i) => {
+      const cls = (i === peakHour && hours[i] > 0) ? "peak" : "";
+      const lbl = (i % 6 === 0) ? `${pad(i)}` : (i === peakHour ? `${pad(i)}` : "");
+      return `<span class="${cls}">${lbl}</span>`;
+    }).join("");
+    $("peakPill").textContent = hours[peakHour]
+      ? `peak ${pad(peakHour)}:00 · ${hours[peakHour]}`
+      : "peak —";
+
+    // Last 14 days
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const days = [];
+    for (let i = 13; i >= 0; i--) {
+      const d = new Date(today); d.setDate(today.getDate() - i);
+      const key = dayKey(d.getTime());
+      const count = taps.filter(t => dayKey(t) === key).length;
+      days.push({ date: d, key, count });
+    }
+    const maxD = Math.max(...days.map(x => x.count), 1);
+    const todayKey = dayKey(Date.now());
+    $("daily").innerHTML = days.map(d => {
+      const h = Math.round((d.count / maxD) * 80);
+      const wd = d.date.toLocaleDateString([], { weekday: "narrow" });
+      return `<div class="day ${d.key === todayKey ? "today" : ""}">
+        <div class="dbar" style="height:${Math.max(2, h)}px"></div>
+        <div class="dnum">${d.count}</div>
+        <div class="dlbl">${wd} ${d.date.getDate()}</div>
+      </div>`;
+    }).join("");
+
+    // Cadence
+    if (taps.length < 2) {
+      $("avgGap").textContent = "—";
+      $("longGap").textContent = "—";
+    } else {
+      const sorted = [...taps].sort((a, b) => a - b);
+      let totalGap = 0;
+      let longestGap = 0;
+      let longestFrom = sorted[0], longestTo = sorted[0];
+      for (let i = 1; i < sorted.length; i++) {
+        const g = sorted[i] - sorted[i - 1];
+        totalGap += g;
+        if (g > longestGap) { longestGap = g; longestFrom = sorted[i - 1]; longestTo = sorted[i]; }
+      }
+      const avg = totalGap / (sorted.length - 1);
+      $("avgGap").textContent = formatDuration(avg);
+      $("longGap").textContent = `${formatDuration(longestGap)} · ${fmtDateTime(longestFrom)} → ${fmtDateTime(longestTo)}`;
+    }
+
+    // First/last per day
+    const groups = new Map();
+    for (const t of taps) {
+      const k = dayKey(t);
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(t);
+    }
+    const rows = [...groups.entries()]
+      .sort((a, b) => b[0].localeCompare(a[0]))
+      .slice(0, 14)
+      .map(([k, arr]) => {
+        arr.sort((a, b) => a - b);
+        const first = arr[0], last = arr[arr.length - 1];
+        return `<li><span class="date">${fmtDate(first)}</span>
+                <span>first ${fmtTime(first)} · last ${last === first ? "—" : fmtTime(last)} · ${arr.length} taps</span></li>`;
+      }).join("");
+    $("firstLast").innerHTML = `<ul style="margin:0;padding:0;list-style:none;">${rows}</ul>`;
+
+    // Raw list (latest first)
+    const raw = [...taps].sort((a, b) => b - a).slice(0, 500)
+      .map((t, i, all) => i < all.length - 1
+        ? `<li><span class="date">${fmtDateTime(t)}</span><span>#${i + 1}</span></li>`
+        : `<li><span class="date">${fmtDateTime(t)}</span><span>#${i + 1}</span></li>`).join("");
+    $("rawList").innerHTML = raw;
+    $("rawCount").textContent = taps.length;
+  }
+
+  function formatDuration(ms) {
+    if (!isFinite(ms) || ms < 0) return "—";
+    const s = Math.round(ms / 1000);
+    if (s < 60) return `${s}s`;
+    const m = Math.floor(s / 60); const rs = s % 60;
+    if (m < 60) return rs ? `${m}m ${rs}s` : `${m}m`;
+    const h = Math.floor(m / 60); const rm = m % 60;
+    if (h < 24) return rm ? `${h}h ${rm}m` : `${h}h`;
+    const d = Math.floor(h / 24); const rh = h % 24;
+    return rh ? `${d}d ${rh}h` : `${d}d`;
+  }
+
+  function flash(btn) {
+    btn.animate(
+      [{ transform: "scale(1)" }, { transform: "scale(0.92)" }, { transform: "scale(1)" }],
+      { duration: 140, easing: "ease-out" }
+    );
+  }
+
+  $("plus").addEventListener("click", () => {
+    taps.push(Date.now());
+    save(taps);
+    render();
+    if (!$("panelStats").hidden) renderStats();
+    flash($("plus"));
+  });
+  $("minus").addEventListener("click", () => {
+    if (taps.length === 0) { flash($("minus")); return; }
+    taps.pop();
+    save(taps);
+    render();
+    if (!$("panelStats").hidden) renderStats();
+    flash($("minus"));
+  });
+  $("openStats").addEventListener("click", () => {
+    $("panelStats").hidden = !$("panelStats").hidden;
+    $("openStats").textContent = $("panelStats").hidden ? "Stats ▸" : "Stats ▾";
+    if (!$("panelStats").hidden) renderStats();
+  });
+  $("export").addEventListener("click", () => {
+    const sorted = [...taps].sort((a, b) => a - b);
+    const header = `# Tap Counter export\n# ${sorted.length} taps\n# Exported ${new Date().toISOString()}\n\n`;
+    const body = sorted.map((t, i) =>
+      `${String(i + 1).padStart(6, "0")}\t${new Date(t).toISOString()}`
+    ).join("\n");
+    const blob = new Blob([header + body + "\n"], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = `tap-counter-${new Date().toISOString().slice(0,10)}.txt`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  });
+  $("reset").addEventListener("click", () => {
+    if (taps.length === 0) return;
+    if (!confirm(`Delete all ${taps.length} timestamps? This cannot be undone.`)) return;
+    taps = []; save(taps); render();
+    if (!$("panelStats").hidden) renderStats();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
